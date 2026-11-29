@@ -1,0 +1,66 @@
+# hsm: harness session manager
+
+One place to see and manage your AI coding harness sessions across projects,
+worktrees, background jobs and accounts. Claude Code is supported first.
+
+`hsm` is a CLI (and soon a TUI). Its JSON output is a stable, versioned
+contract, so other front-ends (a macOS menu-bar app, a Noctalia shell plugin,
+scripts) can build on it.
+
+## Usage
+
+```sh
+hsm ls                      # sessions, newest first (also the default command)
+hsm ls --live               # only sessions with a running process
+hsm ls --account work       # by account label, email or UUID prefix
+hsm ls --account none       # older sessions without an owner record
+hsm ls --project shakatu    # project path contains text
+hsm ls --all                # include sessions with no prompts
+hsm ls --json               # machine-readable; see `hsm schema`
+
+hsm accounts                # accounts hsm knows about, with session counts
+hsm account label <account> work
+hsm account unlabel <account>
+```
+
+`--claude-dir DIR` (or `$CLAUDE_CONFIG_DIR`) points at a different Claude Code
+config directory.
+
+## How accounts are attributed
+
+Claude Code writes a `session-owner` record (account and organization UUID)
+into every recent transcript, but only remembers the profile (email, name) of
+the account logged in right now. Each time hsm runs, it records the logged-in
+account in its registry at `~/.config/hsm/accounts.json` (override with
+`$HSM_CONFIG_DIR` or `$XDG_CONFIG_HOME`). Once you have run hsm while logged in
+to each account, sessions from every account show readable names. Until then,
+an unseen account shows as `unknown <uuid>`, and you can name it with
+`hsm account label`.
+
+## What hsm reads
+
+All of these are undocumented Claude Code internals, parsed leniently:
+
+| Path under `~/.claude` | Used for |
+|---|---|
+| `projects/<encoded-cwd>/<id>.jsonl` | transcripts: title, cwd, branch, owner, prompts, PRs |
+| `sessions/<pid>.json` | live processes (`*.key` files hold secrets and are never read) |
+| `jobs/<id>/state.json` | background jobs (only whitelisted fields; never `providerEnv`) |
+| `~/.claude.json` | the account currently logged in |
+
+hsm never writes to Claude Code's files.
+
+## Layout
+
+```
+crates/hsm-core   model (JSON contract), account registry, providers
+crates/hsm        the `hsm` binary
+```
+
+## Development
+
+```sh
+cargo test
+cargo clippy --all-targets
+cargo run -- ls
+```
