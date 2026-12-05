@@ -1,0 +1,433 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Snapshot",
+  "description": "Output of `hsm ls --json`.",
+  "type": "object",
+  "properties": {
+    "accounts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Account"
+      }
+    },
+    "currentAccount": {
+      "description": "The account currently logged in, if any.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AccountKey"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "generatedAt": {
+      "type": "string"
+    },
+    "host": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "sessions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Session"
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "generatedAt",
+    "accounts",
+    "sessions"
+  ],
+  "$defs": {
+    "Account": {
+      "description": "An account hsm knows about, learned from logins it observed or from\nsession ownership records.",
+      "type": "object",
+      "properties": {
+        "accountUuid": {
+          "type": "string"
+        },
+        "displayName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "email": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "firstSeen": {
+          "description": "When hsm first saw this account logged in.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "description": "User-assigned label, e.g. \"Work\". Takes precedence for display.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lastSeen": {
+          "description": "When hsm last saw this account logged in.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "organizationName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "organizationUuid": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "accountUuid",
+        "organizationUuid"
+      ]
+    },
+    "AccountKey": {
+      "description": "Identifies an account login: the same user in two organizations counts as\ntwo accounts, because that is how logging in and out presents them.",
+      "type": "object",
+      "properties": {
+        "accountUuid": {
+          "type": "string"
+        },
+        "organizationUuid": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "accountUuid",
+        "organizationUuid"
+      ]
+    },
+    "Harness": {
+      "description": "Which AI harness a session belongs to.",
+      "type": "string",
+      "enum": [
+        "claude-code"
+      ]
+    },
+    "Job": {
+      "description": "A background job that drives a session.",
+      "type": "object",
+      "properties": {
+        "createdAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "description": "Raw job state, e.g. \"running\" or \"done\".",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "updatedAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "LiveProcess": {
+      "description": "A running harness process attached to a session.",
+      "type": "object",
+      "properties": {
+        "entrypoint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "Harness-specific kind, e.g. \"interactive\" or \"bg\".",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pid": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "startedAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "description": "Raw harness status, e.g. \"busy\" or \"idle\".",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "pid"
+      ]
+    },
+    "Owner": {
+      "description": "The account that owns a session, with its display name resolved from\nthe account registry for convenience.",
+      "type": "object",
+      "properties": {
+        "accountUuid": {
+          "type": "string"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "organizationUuid": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "accountUuid",
+        "organizationUuid"
+      ]
+    },
+    "PullRequest": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "repository": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "Session": {
+      "description": "One harness session, merged from every store that knows about it.",
+      "type": "object",
+      "properties": {
+        "aiTitle": {
+          "description": "Title generated by the harness.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "configDir": {
+          "description": "The harness config directory this session was found in.",
+          "type": "string"
+        },
+        "continuedIn": {
+          "description": "Set when this session was continued in another session.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "createdAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cwd": {
+          "description": "Working directory the session currently lives in.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gitBranch": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "harness": {
+          "$ref": "#/$defs/Harness"
+        },
+        "id": {
+          "type": "string"
+        },
+        "job": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Job"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lastPrompt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "live": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LiveProcess"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "description": "User-assigned session name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "owner": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Owner"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "project": {
+          "description": "Project root, with worktrees collapsed onto their parent repository.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "promptCount": {
+          "description": "Number of prompts a human typed (excludes tool results and meta records).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "pullRequests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PullRequest"
+          }
+        },
+        "state": {
+          "$ref": "#/$defs/SessionState"
+        },
+        "title": {
+          "description": "Best display title: user-assigned name, then AI title, then last prompt.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "transcriptPath": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "updatedAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "worktree": {
+          "description": "Worktree name when the session runs inside a harness-managed worktree.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "harness",
+        "promptCount",
+        "state",
+        "pullRequests",
+        "configDir"
+      ]
+    },
+    "SessionState": {
+      "description": "Coarse activity state, suitable for icons and filtering.",
+      "oneOf": [
+        {
+          "description": "A live process is working.",
+          "type": "string",
+          "const": "busy"
+        },
+        {
+          "description": "A live process is waiting for input.",
+          "type": "string",
+          "const": "idle"
+        },
+        {
+          "description": "A live process exists but reports some other status.",
+          "type": "string",
+          "const": "running"
+        },
+        {
+          "description": "No live process.",
+          "type": "string",
+          "const": "ended"
+        }
+      ]
+    }
+  }
+}

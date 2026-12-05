@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AccountsOutput",
+  "description": "Output of `hsm accounts --json`.",
+  "type": "object",
+  "properties": {
+    "accounts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Account"
+      }
+    },
+    "currentAccount": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AccountKey"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "accounts"
+  ],
+  "$defs": {
+    "Account": {
+      "description": "An account hsm knows about, learned from logins it observed or from\nsession ownership records.",
+      "type": "object",
+      "properties": {
+        "accountUuid": {
+          "type": "string"
+        },
+        "displayName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "email": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "firstSeen": {
+          "description": "When hsm first saw this account logged in.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "description": "User-assigned label, e.g. \"Work\". Takes precedence for display.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lastSeen": {
+          "description": "When hsm last saw this account logged in.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "organizationName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "organizationUuid": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "accountUuid",
+        "organizationUuid"
+      ]
+    },
+    "AccountKey": {
+      "description": "Identifies an account login: the same user in two organizations counts as\ntwo accounts, because that is how logging in and out presents them.",
+      "type": "object",
+      "properties": {
+        "accountUuid": {
+          "type": "string"
+        },
+        "organizationUuid": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "accountUuid",
+        "organizationUuid"
+      ]
+    }
+  }
+}
