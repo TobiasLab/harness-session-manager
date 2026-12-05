@@ -48,7 +48,7 @@ pub fn run(app: &mut App, args: Args) -> Result<()> {
     let snapshot = &mut collected.snapshot;
     snapshot.sessions.retain(|s| {
         (args.all || s.is_substantive())
-            && (!args.live || s.state.is_live())
+            && (!args.live || s.live.is_some())
             && args
                 .project
                 .as_deref()
@@ -108,6 +108,7 @@ fn state_label(s: &Session) -> String {
     let job_state = s.job.as_ref().and_then(|j| j.state.as_deref());
     let state = match s.state {
         SessionState::Busy => "busy",
+        SessionState::NeedsInput => "needs input",
         SessionState::Idle => "idle",
         SessionState::Running => "live",
         SessionState::Ended => job_state.unwrap_or("-"),

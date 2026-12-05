@@ -4,10 +4,15 @@
 //! deliberately lenient: unknown fields are ignored and malformed lines are
 //! skipped):
 //!
-//! - `projects/<encoded-cwd>/<session-id>.jsonl`: transcripts
-//! - `sessions/<pid>.json`: live processes (the `.key` files beside them hold
-//!   secrets and are never read)
-//! - `jobs/<job-id>/state.json`: background jobs
+//! - `projects/<encoded-cwd>/<session-id>.jsonl`: transcripts. Records of
+//!   type `user`, `assistant`, `system` and `attachment` carry the `version`
+//!   of Claude Code that wrote them; one transcript can span several.
+//! - `sessions/<pid>.json`: live processes, with `status` (`busy` or `idle`)
+//!   and `version` (the `.key` files beside them hold secrets and are never
+//!   read)
+//! - `jobs/<job-id>/state.json`: background jobs. `state` is `working`,
+//!   `blocked` (waiting for the user) or `done`, and can lag the live
+//!   process's `status`; `detail` is a one-line status to match.
 //! - `.claude.json` (global config): the account currently logged in
 
 use std::cmp::Reverse;
@@ -132,11 +137,6 @@ impl ClaudeCode {
             if session.live.is_some() {
                 continue;
             }
-            session.state = match live.process.status.as_deref() {
-                Some("busy") => SessionState::Busy,
-                Some("idle") => SessionState::Idle,
-                _ => SessionState::Running,
-            };
             if session.cwd.is_none() {
                 set_cwd(session, live.cwd);
             }
@@ -147,6 +147,7 @@ impl ClaudeCode {
             }
             session.updated_at = session.updated_at.max(live.updated_at);
             session.created_at = session.created_at.or(live.process.started_at);
+            session.harness_version = session.harness_version.take().or(live.version);
             session.live = Some(live.process);
         }
 
@@ -162,6 +163,7 @@ impl ClaudeCode {
             }
             session.updated_at = session.updated_at.max(job.job.updated_at);
             session.created_at = session.created_at.or(job.job.created_at);
+            session.harness_version = session.harness_version.take().or(job.cli_version);
             session.job = Some(job.job);
         }
 
@@ -169,6 +171,7 @@ impl ClaudeCode {
         for s in &mut sessions {
             s.title =
                 s.name.clone().or_else(|| s.ai_title.clone()).or_else(|| s.last_prompt.clone());
+            s.state = session_state(s.live.as_ref(), s.job.as_ref());
         }
         Ok(sessions)
     }
@@ -202,6 +205,7 @@ impl ClaudeCode {
             status: Option<String>,
             entrypoint: Option<String>,
             name: Option<String>,
+            version: Option<String>,
             proc_start: Option<String>,
             started_at: Option<serde_json::Value>,
             updated_at: Option<serde_json::Value>,
@@ -213,6 +217,7 @@ impl ClaudeCode {
             .filter_map(|r| {
                 let entry = LiveEntry {
                     cwd: r.cwd,
+                    version: r.version,
                     updated_at: r.updated_at.as_ref().and_then(parse_time_value),
                     process: LiveProcess {
                         pid: r.pid,
@@ -236,8 +241,10 @@ impl ClaudeCode {
         struct Raw {
             session_id: Option<String>,
             state: Option<String>,
+            detail: Option<String>,
             name: Option<String>,
             cwd: Option<String>,
+            cli_version: Option<String>,
             created_at: Option<serde_json::Value>,
             updated_at: Option<serde_json::Value>,
         }
@@ -253,11 +260,13 @@ impl ClaudeCode {
                 let job = Job {
                     id,
                     state: raw.state,
+                    detail: raw.detail,
                     name: raw.name,
                     created_at: raw.created_at.as_ref().and_then(parse_time_value),
                     updated_at: raw.updated_at.as_ref().and_then(parse_time_value),
                 };
-                Some((raw.session_id?, JobEntry { cwd: raw.cwd, job }))
+                let entry = JobEntry { cwd: raw.cwd, cli_version: raw.cli_version, job };
+                Some((raw.session_id?, entry))
             })
             .collect()
     }
@@ -265,6 +274,7 @@ impl ClaudeCode {
 
 struct LiveEntry {
     cwd: Option<String>,
+    version: Option<String>,
     updated_at: Option<Timestamp>,
     process: LiveProcess,
 }
@@ -277,7 +287,23 @@ fn live_rank(p: &LiveProcess) -> u8 {
 
 struct JobEntry {
     cwd: Option<String>,
+    cli_version: Option<String>,
     job: Job,
+}
+
+/// A busy process wins over a blocked job because the job state can lag: it
+/// was seen still `blocked` from the previous turn while the process was busy
+/// again. A blocked job whose process has exited still waits on the user.
+fn session_state(live: Option<&LiveProcess>, job: Option<&Job>) -> SessionState {
+    let status = live.map(|l| l.status.as_deref());
+    let job_state = job.and_then(|j| j.state.as_deref());
+    match (status, job_state) {
+        (Some(Some("busy")), _) => SessionState::Busy,
+        (_, Some("blocked")) => SessionState::NeedsInput,
+        (Some(Some("idle")), _) => SessionState::Idle,
+        (Some(_), _) => SessionState::Running,
+        (None, _) => SessionState::Ended,
+    }
 }
 
 /// The transcript fields hsm cares about. Everything else, including large
@@ -288,6 +314,9 @@ struct Record {
     #[serde(rename = "type")]
     ty: Option<String>,
     timestamp: Option<String>,
+    /// Read as any value so that a record type using `version` for something
+    /// other than a string cannot make the whole record unreadable.
+    version: Option<serde_json::Value>,
     cwd: Option<String>,
     git_branch: Option<String>,
     ai_title: Option<String>,
@@ -326,6 +355,9 @@ pub(crate) fn parse_transcript(path: &Path, config_dir: &str) -> Option<Session>
         if let Some(ts) = r.timestamp.as_deref().and_then(|t| t.parse::<Timestamp>().ok()) {
             s.created_at = Some(s.created_at.map_or(ts, |c| c.min(ts)));
             s.updated_at = Some(s.updated_at.map_or(ts, |u| u.max(ts)));
+        }
+        if let Some(serde_json::Value::String(v)) = r.version {
+            s.harness_version = Some(v);
         }
         if r.is_sidechain {
             continue;

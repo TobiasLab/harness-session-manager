@@ -36,6 +36,22 @@ hsm account unlabel <account>
 `--claude-dir DIR` (or `$CLAUDE_CONFIG_DIR`) points at a different Claude Code
 config directory.
 
+The `STATE` column of `hsm ls` shows:
+
+| State | Meaning |
+|---|---|
+| `busy` | a running process is working |
+| `needs input` | a background job asked a question and waits for your answer, even if its process has exited |
+| `idle` | a running process waits for the next prompt |
+| `live` | a running process reports some other status |
+| `done`, `working` | no running process; the last state of the session's background job |
+| `-` | no running process and no background job |
+
+A ` bg` suffix marks a background session: one driven by a background job or a
+background process. In `--json`, `state` holds `busy`, `needs-input`, `idle`,
+`running` or `ended`, and `job.detail` holds the job's one-line status, such as
+the question it waits on.
+
 ## How accounts are attributed
 
 Claude Code writes a `session-owner` record (account and organization UUID)

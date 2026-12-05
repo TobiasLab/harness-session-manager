@@ -9,7 +9,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Version of the JSON output contract.
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// Which AI harness a session belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
@@ -96,18 +96,16 @@ pub struct Owner {
 pub enum SessionState {
     /// A live process is working.
     Busy,
-    /// A live process is waiting for input.
+    /// The session has asked the user something and waits for the answer.
+    /// Reported by background jobs, whether or not their process is still
+    /// running.
+    NeedsInput,
+    /// A live process is waiting for the next prompt.
     Idle,
     /// A live process exists but reports some other status.
     Running,
-    /// No live process.
+    /// No live process, and nothing is waiting on the user.
     Ended,
-}
-
-impl SessionState {
-    pub fn is_live(self) -> bool {
-        self != SessionState::Ended
-    }
 }
 
 /// A running harness process attached to a session.
@@ -132,6 +130,9 @@ pub struct Job {
     pub id: String,
     /// Raw job state, e.g. "working", "blocked" or "done".
     pub state: Option<String>,
+    /// One-line status: the current activity while working, the question
+    /// while blocked, the headline of the result when done.
+    pub detail: Option<String>,
     pub name: Option<String>,
     #[schemars(with = "Option<String>")]
     pub created_at: Option<Timestamp>,
@@ -153,6 +154,8 @@ pub struct PullRequest {
 pub struct Session {
     pub id: String,
     pub harness: Harness,
+    /// Version of the harness that last wrote to the session, e.g. "2.1.337".
+    pub harness_version: Option<String>,
     /// Best display title: user-assigned name, then AI title, then last prompt.
     pub title: Option<String>,
     /// User-assigned session name.
@@ -190,6 +193,7 @@ impl Session {
         Self {
             id,
             harness,
+            harness_version: None,
             title: None,
             name: None,
             ai_title: None,
