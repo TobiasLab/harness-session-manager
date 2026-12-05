@@ -10,7 +10,7 @@ use schemars::{Schema, schema_for};
 
 fn check(file: &str, schema: Schema) {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../schema").join(file);
-    if std::env::var_os("UPDATE_SCHEMA").is_some() {
+    if std::env::var("UPDATE_SCHEMA").as_deref() == Ok("1") {
         let text = serde_json::to_string_pretty(&schema).unwrap() + "\n";
         std::fs::write(&path, text).unwrap();
         return;
