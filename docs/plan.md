@@ -36,6 +36,14 @@ Not verified yet:
   record? hsm currently credits a session to its first owner record.
 - macOS beyond what CI covers. The check that a live session's PID was not
   reused exists on Linux only.
+- Whether a job can stay `blocked` after its question was dealt with, for
+  example when the session is resumed in the foreground and answered there, or
+  stopped in the middle of the turn after the answer. hsm would then keep
+  reporting `needs-input`. No such job existed in the data inspected. Check it
+  while building `hsm resume`; if it happens, a `blocked` job whose transcript
+  has a newer assistant record than the job's last state change is stale.
+- `needs-input` on a real blocked job. No job was blocked while it was built,
+  so only synthetic tests cover it.
 
 ## Roadmap
 
@@ -101,9 +109,17 @@ undocumented behavior; check it again when it matters.
 - `jobs/<id>/state.json` has a `state` of `working`, `blocked` or `done`;
   `blocked` means the session waits for the user's input. Its `detail` is a
   one-line status: the current activity while working, the question while
-  blocked, the result headline when done. The job state can lag the live
-  process: a session was seen `busy` while its job was still `blocked` from
-  the previous turn.
+  blocked, the result headline when done.
+- The job state lags the live process. Claude Code derives it from the
+  session's last assistant message, so after the user answers, the job stays
+  `blocked` while the process is `busy`, in the data inspected for up to
+  several minutes. hsm therefore reports a session as busy when any of its
+  processes is.
+- A job's `updatedAt` does not date its state: it was seen to change days
+  after the last entry in the job's `timeline.jsonl`. About three minutes
+  after a job goes quiet, Claude Code also appends `system` records to the
+  transcript, so a newer transcript timestamp does not mean new activity.
+  Assistant records were never newer than their job's `updatedAt`.
 - Transcripts older than about 30 days are deleted by Claude Code itself. They
   are not moved to `session-trash`.
 - Parsing is fast enough without a cache: 201 MB of transcripts (the largest

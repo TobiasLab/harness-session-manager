@@ -8,7 +8,8 @@ use jiff::Timestamp;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// Version of the JSON output contract.
+/// Version of the JSON output contract. One version covers every `--json`
+/// output, so it also moves for an output whose own shape did not change.
 pub const SCHEMA_VERSION: u32 = 2;
 
 /// Which AI harness a session belongs to.

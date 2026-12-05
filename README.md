@@ -69,9 +69,9 @@ All of these are undocumented Claude Code internals, parsed leniently:
 
 | Path under `~/.claude` | Used for |
 |---|---|
-| `projects/<encoded-cwd>/<id>.jsonl` | transcripts: title, cwd, branch, owner, prompts, PRs |
-| `sessions/<pid>.json` | live processes (`*.key` files hold secrets and are never read) |
-| `jobs/<id>/state.json` | background jobs (only whitelisted fields; never `providerEnv`) |
+| `projects/<encoded-cwd>/<id>.jsonl` | transcripts: title, cwd, branch, owner, prompts, PRs, Claude Code version |
+| `sessions/<pid>.json` | live processes and their status (`*.key` files hold secrets and are never read) |
+| `jobs/<id>/state.json` | background jobs: state and one-line status (only whitelisted fields; never `providerEnv`) |
 | `~/.claude.json` | the account currently logged in |
 
 hsm never writes to Claude Code's files.
