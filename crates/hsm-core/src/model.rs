@@ -130,7 +130,7 @@ pub struct LiveProcess {
 #[serde(rename_all = "camelCase")]
 pub struct Job {
     pub id: String,
-    /// Raw job state, e.g. "running" or "done".
+    /// Raw job state, e.g. "working", "blocked" or "done".
     pub state: Option<String>,
     pub name: Option<String>,
     #[schemars(with = "Option<String>")]
