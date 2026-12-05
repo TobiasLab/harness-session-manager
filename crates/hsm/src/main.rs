@@ -11,7 +11,11 @@ use hsm_core::accounts::Registry;
 use hsm_core::provider::ClaudeCode;
 
 #[derive(Parser)]
-#[command(name = "hsm", version, about = "Session manager for AI coding harnesses")]
+#[command(
+    name = "hsm",
+    version = env!("HSM_VERSION"),
+    about = "Session manager for AI coding harnesses"
+)]
 struct Cli {
     /// Claude Code config directory [default: $CLAUDE_CONFIG_DIR or ~/.claude]
     #[arg(long, global = true, value_name = "DIR")]
