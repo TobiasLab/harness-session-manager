@@ -147,7 +147,7 @@
           ]
         },
         "state": {
-          "description": "Raw job state, e.g. \"running\" or \"done\".",
+          "description": "Raw job state, e.g. \"working\", \"blocked\" or \"done\".",
           "type": [
             "string",
             "null"
