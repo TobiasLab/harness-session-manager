@@ -1,8 +1,11 @@
 [package]
 name = "hsm"
+description = "Find and manage AI coding harness sessions across projects, worktrees and accounts"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 anyhow = "1.0.105"
