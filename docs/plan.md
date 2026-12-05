@@ -22,6 +22,11 @@ Done:
 - Account attribution through `session-owner` records and hsm's own registry
 - Checked-in JSON Schemas with a test that fails when the contract changes
 - CI on Linux and macOS
+- A first-class `needs-input` state for background jobs waiting on the user,
+  the job's one-line `detail`, and the harness version per session (contract
+  version 2)
+- Cross-check against `claude agents --json --all`: all 8 sessions it listed
+  matched hsm on job ID, name, job state, live status and liveness
 
 Not verified yet:
 
@@ -36,28 +41,21 @@ Not verified yet:
 
 In order. Each step is a branch and pull request of its own.
 
-1. **Model fixes, while changing the contract is still free.**
-   - A first-class "needs input" state. Background jobs report `working`,
-     `blocked` or `done`; `blocked` means the session is waiting on the user,
-     and today hsm shows it as busy. This is the most useful signal for a
-     menu-bar front-end.
-   - The harness version per session, so format changes can be traced.
-   - Cross-check hsm's view of live sessions against `claude agents --json`.
-2. **Actions, as thin wrappers over Claude Code's own commands.** `hsm show`,
+1. **Actions, as thin wrappers over Claude Code's own commands.** `hsm show`,
    `resume`, `attach`, `stop`, `logs`, with session IDs accepted by prefix. hsm
    runs `claude --resume`, `claude attach` and so on in the right directory; it
    does not modify harness files itself.
-3. **TUI (ratatui).** Sessions grouped by account and project, filter as you
+2. **TUI (ratatui).** Sessions grouped by account and project, filter as you
    type, Enter to resume or attach, a warning before resuming a session owned
    by another account. Running `hsm` with no arguments opens the TUI on a
    terminal and keeps printing the list when piped.
-4. **`hsm watch --json`.** A long-running NDJSON stream of session changes, so
+3. **`hsm watch --json`.** A long-running NDJSON stream of session changes, so
    front-ends get updates pushed instead of polling.
-5. **Front-ends.** The macOS menu-bar app (SwiftUI `MenuBarExtra`, bundling its
+4. **Front-ends.** The macOS menu-bar app (SwiftUI `MenuBarExtra`, bundling its
    own `hsm`) and the Noctalia plugin (QML), both on `hsm watch --json`.
-6. **Remote machines.** `hsm --host <name> ls` runs hsm over the system `ssh`
+5. **Remote machines.** `hsm --host <name> ls` runs hsm over the system `ssh`
    and merges the results, with a version check between the two ends.
-7. **Cloud sessions.** Only what Claude Code's CLI exposes (`--cloud`,
+6. **Cloud sessions.** Only what Claude Code's CLI exposes (`--cloud`,
    `--teleport`); there is no public API to list them.
 
 Ideas without a place in the order yet:
@@ -93,6 +91,19 @@ undocumented behavior; check it again when it matters.
   `--bg --resume <id>`, `--desktop --resume <id>`, `--cloud`, `--teleport`.
   `claude agents --json` lists id, cwd, kind, name, state, pid and status. It
   has no owner, title or branch, so hsm still reads the transcript files.
+- For finished sessions, `claude agents --json` reports the directory the job
+  was started in (the repository root), while hsm reports the last directory
+  recorded in the transcript (a worktree, for worktree sessions). For live
+  sessions both report the worktree.
+- A session's recorded worktree directory may no longer exist (seen for 2 of 8
+  background sessions), so actions that need a directory must fall back to the
+  project root.
+- `jobs/<id>/state.json` has a `state` of `working`, `blocked` or `done`;
+  `blocked` means the session waits for the user's input. Its `detail` is a
+  one-line status: the current activity while working, the question while
+  blocked, the result headline when done. The job state can lag the live
+  process: a session was seen `busy` while its job was still `blocked` from
+  the previous turn.
 - Transcripts older than about 30 days are deleted by Claude Code itself. They
   are not moved to `session-trash`.
 - Parsing is fast enough without a cache: 201 MB of transcripts (the largest
