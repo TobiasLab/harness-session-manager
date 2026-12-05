@@ -369,6 +369,53 @@ fn blocked_job_needs_input_unless_its_process_is_busy() {
 }
 
 #[test]
+fn busy_worker_behind_an_idle_foreground_process_makes_the_session_busy() {
+    let dir = job_session("blocked", Some("busy"));
+    let parent = std::os::unix::process::parent_id() as i32;
+    write(
+        &dir.path().join(format!("sessions/{parent}.json")),
+        &json!({"pid": parent, "sessionId": S1, "kind": "interactive", "status": "idle"})
+            .to_string(),
+    );
+
+    let sessions = provider(dir.path()).discover().unwrap();
+    let s = find(&sessions, S1);
+    assert_eq!(s.live.as_ref().unwrap().pid, parent, "the foreground process is shown");
+    assert_eq!(s.state, SessionState::Busy, "the worker is busy, so the job state lags");
+}
+
+#[test]
+fn newest_job_describes_a_session_with_several_jobs() {
+    let dir = tempfile::tempdir().unwrap();
+    // Directory order must not matter, so each session gets its newer job
+    // under the name that sorts first once and last once.
+    for (session, older, newer) in [(S1, "aaaaaaaa", "zzzzzzzz"), (S2, "yyyyyyyy", "bbbbbbbb")] {
+        write(
+            &dir.path().join(format!("jobs/{older}/state.json")),
+            &json!({"sessionId": session, "state": "blocked", "detail": "Old question?",
+                    "cliVersion": "2.1.300", "updatedAt": "2026-11-05T09:00:00Z"})
+            .to_string(),
+        );
+        write(
+            &dir.path().join(format!("jobs/{newer}/state.json")),
+            &json!({"sessionId": session, "state": "done", "detail": "Finished",
+                    "cliVersion": "2.1.337", "updatedAt": "2026-11-06T09:00:00Z"})
+            .to_string(),
+        );
+    }
+
+    let sessions = provider(dir.path()).discover().unwrap();
+    for (session, newer) in [(S1, "zzzzzzzz"), (S2, "bbbbbbbb")] {
+        let s = find(&sessions, session);
+        let job = s.job.as_ref().unwrap();
+        assert_eq!(job.id, newer);
+        assert_eq!(job.detail.as_deref(), Some("Finished"));
+        assert_eq!(s.state, SessionState::Ended, "the old job's question was dealt with");
+        assert_eq!(s.harness_version.as_deref(), Some("2.1.337"));
+    }
+}
+
+#[test]
 fn job_detail_is_exposed_but_not_its_environment() {
     let dir = job_session("blocked", None);
     let sessions = provider(dir.path()).discover().unwrap();

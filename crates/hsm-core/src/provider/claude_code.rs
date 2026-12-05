@@ -4,20 +4,23 @@
 //! deliberately lenient: unknown fields are ignored and malformed lines are
 //! skipped):
 //!
-//! - `projects/<encoded-cwd>/<session-id>.jsonl`: transcripts. Records of
-//!   type `user`, `assistant`, `system` and `attachment` carry the `version`
-//!   of Claude Code that wrote them; one transcript can span several.
+//! - `projects/<encoded-cwd>/<session-id>.jsonl`: transcripts. Most records
+//!   (`user`, `assistant`, `system`, `attachment`, `api-request`) carry the
+//!   `version` of Claude Code that wrote them, and one transcript can span
+//!   several. hsm takes the last string `version` of any record type.
 //! - `sessions/<pid>.json`: live processes, with `status` (`busy` or `idle`)
 //!   and `version` (the `.key` files beside them hold secrets and are never
 //!   read)
 //! - `jobs/<job-id>/state.json`: background jobs. `state` is `working`,
-//!   `blocked` (waiting for the user) or `done`, and can lag the live
-//!   process's `status`; `detail` is a one-line status to match.
+//!   `blocked` (waiting for the user) or `done`. Claude Code derives it from
+//!   the session's last assistant message, so it lags the live process's
+//!   `status`; `detail` is a one-line status to match. `updatedAt` also
+//!   changes without a state change, so it does not date the state.
 //! - `.claude.json` (global config): the account currently logged in
 
 use std::cmp::Reverse;
-use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -130,6 +133,13 @@ impl ClaudeCode {
         // foreground before background, then busy before idle.
         let mut live = self.live_processes();
         live.sort_by_key(|(id, l)| (id.clone(), Reverse(live_rank(&l.process)), l.process.pid));
+        // A session is busy when any of its processes is, not only the one
+        // shown: an idle foreground client can be attached to a busy worker.
+        let busy: HashSet<String> = live
+            .iter()
+            .filter(|(_, l)| l.process.status.as_deref() == Some("busy"))
+            .map(|(id, _)| id.clone())
+            .collect();
         for (session_id, live) in live {
             let session = sessions.entry(session_id.clone()).or_insert_with(|| {
                 Session::new(session_id, Harness::ClaudeCode, config_dir.clone())
@@ -151,10 +161,17 @@ impl ClaudeCode {
             session.live = Some(live.process);
         }
 
-        for (session_id, job) in self.jobs() {
+        // Several jobs can point at one session; the most recently updated
+        // one describes it.
+        let mut jobs = self.jobs();
+        jobs.sort_by_key(|(_, j)| Reverse((j.job.updated_at, j.job.id.clone())));
+        for (session_id, job) in jobs {
             let session = sessions.entry(session_id.clone()).or_insert_with(|| {
                 Session::new(session_id, Harness::ClaudeCode, config_dir.clone())
             });
+            if session.job.is_some() {
+                continue;
+            }
             if session.cwd.is_none() {
                 set_cwd(session, job.cwd);
             }
@@ -171,7 +188,7 @@ impl ClaudeCode {
         for s in &mut sessions {
             s.title =
                 s.name.clone().or_else(|| s.ai_title.clone()).or_else(|| s.last_prompt.clone());
-            s.state = session_state(s.live.as_ref(), s.job.as_ref());
+            s.state = session_state(busy.contains(&s.id), s.live.as_ref(), s.job.as_ref());
         }
         Ok(sessions)
     }
@@ -291,14 +308,15 @@ struct JobEntry {
     job: Job,
 }
 
-/// A busy process wins over a blocked job because the job state can lag: it
-/// was seen still `blocked` from the previous turn while the process was busy
-/// again. A blocked job whose process has exited still waits on the user.
-fn session_state(live: Option<&LiveProcess>, job: Option<&Job>) -> SessionState {
+/// A busy process wins over a blocked job because the job state lags: after
+/// the user answers, the job stays `blocked` until Claude Code reclassifies
+/// it from the next assistant message, which was seen to take minutes. A
+/// blocked job whose process has exited still waits on the user.
+fn session_state(busy: bool, live: Option<&LiveProcess>, job: Option<&Job>) -> SessionState {
     let status = live.map(|l| l.status.as_deref());
     let job_state = job.and_then(|j| j.state.as_deref());
     match (status, job_state) {
-        (Some(Some("busy")), _) => SessionState::Busy,
+        _ if busy => SessionState::Busy,
         (_, Some("blocked")) => SessionState::NeedsInput,
         (Some(Some("idle")), _) => SessionState::Idle,
         (Some(_), _) => SessionState::Running,
