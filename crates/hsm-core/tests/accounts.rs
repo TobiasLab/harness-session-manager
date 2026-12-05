@@ -63,6 +63,18 @@ fn recent_logins_are_not_rewritten() {
 }
 
 #[test]
+fn registry_file_version_is_independent_of_the_output_contract() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("accounts.json");
+    let mut registry = Registry::load(&path).unwrap();
+    registry.ensure_known(&key(1));
+    registry.save().unwrap();
+
+    let file: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(file["schemaVersion"], 1);
+}
+
+#[test]
 fn corrupt_registry_is_moved_aside() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("accounts.json");

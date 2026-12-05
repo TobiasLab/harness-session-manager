@@ -17,7 +17,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
-use crate::model::{Account, AccountKey, SCHEMA_VERSION};
+use crate::model::{Account, AccountKey};
 
 /// Selector reserved by `hsm ls --account` for sessions without an owner.
 pub const UNOWNED_SELECTOR: &str = "none";
@@ -25,6 +25,10 @@ pub const UNOWNED_SELECTOR: &str = "none";
 /// A login seen this recently is not written again, so frequent polling does
 /// not rewrite the file on every run.
 const LOGIN_REFRESH_SECONDS: i64 = 300;
+
+/// Version of the registry file format, independent of the JSON output
+/// contract's `SCHEMA_VERSION`.
+const REGISTRY_VERSION: u32 = 1;
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -214,7 +218,7 @@ impl Registry {
         for change in &self.pending {
             apply(&mut accounts, change);
         }
-        let file = RegistryFile { schema_version: SCHEMA_VERSION, accounts };
+        let file = RegistryFile { schema_version: REGISTRY_VERSION, accounts };
         let json = serde_json::to_vec_pretty(&file).expect("registry serializes");
         let tmp = self.path.with_extension(format!("json.{}.tmp", std::process::id()));
         std::fs::write(&tmp, json).map_err(io(&tmp))?;
