@@ -328,6 +328,107 @@ fn foreground_process_wins_over_background_worker() {
     assert_eq!(s.live.as_ref().unwrap().pid, parent);
 }
 
+/// A config dir with session S1 driven by a background job in `job_state`,
+/// plus a live process with `live_status` when one is given.
+fn job_session(job_state: &str, live_status: Option<&str>) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        &dir.path().join("jobs/11111111/state.json"),
+        &json!({"sessionId": S1, "state": job_state, "detail": "Which database should I use?",
+                "providerEnv": {"SECRET_TOKEN": "hunter2"}})
+        .to_string(),
+    );
+    if let Some(status) = live_status {
+        let me = std::process::id() as i32;
+        write(
+            &dir.path().join(format!("sessions/{me}.json")),
+            &json!({"pid": me, "sessionId": S1, "kind": "bg", "status": status}).to_string(),
+        );
+    }
+    dir
+}
+
+#[test]
+fn blocked_job_needs_input_unless_its_process_is_busy() {
+    let session = |job_state, live_status| {
+        let dir = job_session(job_state, live_status);
+        find(&provider(dir.path()).discover().unwrap(), S1).clone()
+    };
+
+    assert_eq!(session("blocked", Some("idle")).state, SessionState::NeedsInput);
+    assert_eq!(
+        session("blocked", Some("busy")).state,
+        SessionState::Busy,
+        "the job state lags the live status"
+    );
+    let exited = session("blocked", None);
+    assert_eq!(exited.state, SessionState::NeedsInput, "still waits after the process exited");
+    assert!(exited.live.is_none());
+    assert_eq!(session("done", Some("idle")).state, SessionState::Idle);
+    assert_eq!(session("done", None).state, SessionState::Ended);
+}
+
+#[test]
+fn job_detail_is_exposed_but_not_its_environment() {
+    let dir = job_session("blocked", None);
+    let sessions = provider(dir.path()).discover().unwrap();
+    let job = find(&sessions, S1).job.as_ref().unwrap();
+    assert_eq!(job.detail.as_deref(), Some("Which database should I use?"));
+
+    let json = serde_json::to_string(&sessions).unwrap();
+    assert!(!json.contains("SECRET_TOKEN") && !json.contains("hunter2"));
+}
+
+#[test]
+fn harness_version_prefers_transcript_then_live_process_then_job() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let me = std::process::id() as i32;
+    let parent = std::os::unix::process::parent_id() as i32;
+
+    // S1: the last record with a version wins over the live process; a
+    // record whose `version` is not a string is still read.
+    write(
+        &root.join(format!("projects/-p/{S1}.jsonl")),
+        &jsonl(&[
+            json!({"type": "user", "timestamp": "2026-11-01T10:00:00Z", "version": "2.1.330"}),
+            json!({"type": "assistant", "timestamp": "2026-11-01T10:01:00Z", "version": "2.1.337"}),
+            json!({"type": "ai-title", "aiTitle": "Versioned", "version": 3}),
+            json!({"type": "last-prompt", "lastPrompt": "hi"}),
+        ]),
+    );
+    write(
+        &root.join(format!("sessions/{me}.json")),
+        &json!({"pid": me, "sessionId": S1, "status": "idle", "version": "2.1.400"}).to_string(),
+    );
+    // S2: a transcript without versions falls back to the live process.
+    write(
+        &root.join(format!("projects/-p/{S2}.jsonl")),
+        &jsonl(&[json!({"type": "user", "timestamp": "2026-11-01T10:00:00Z"})]),
+    );
+    write(
+        &root.join(format!("sessions/{parent}.json")),
+        &json!({"pid": parent, "sessionId": S2, "status": "idle", "version": "2.1.401"})
+            .to_string(),
+    );
+    write(
+        &root.join("jobs/22222222/state.json"),
+        &json!({"sessionId": S2, "state": "working", "cliVersion": "2.1.300"}).to_string(),
+    );
+    // S3: only a job.
+    write(
+        &root.join("jobs/33333333/state.json"),
+        &json!({"sessionId": S3, "state": "done", "cliVersion": "2.1.301"}).to_string(),
+    );
+
+    let sessions = provider(root).discover().unwrap();
+    let s1 = find(&sessions, S1);
+    assert_eq!(s1.harness_version.as_deref(), Some("2.1.337"));
+    assert_eq!(s1.title.as_deref(), Some("Versioned"));
+    assert_eq!(find(&sessions, S2).harness_version.as_deref(), Some("2.1.401"));
+    assert_eq!(find(&sessions, S3).harness_version.as_deref(), Some("2.1.301"));
+}
+
 #[test]
 fn old_top_level_subagent_files_are_skipped() {
     let dir = tempfile::tempdir().unwrap();

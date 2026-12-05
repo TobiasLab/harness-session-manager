@@ -137,6 +137,13 @@
             "null"
           ]
         },
+        "detail": {
+          "description": "One-line status: the current activity while working, the question\nwhile blocked, the headline of the result when done.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "type": "string"
         },
@@ -300,6 +307,13 @@
         "harness": {
           "$ref": "#/$defs/Harness"
         },
+        "harnessVersion": {
+          "description": "Version of the harness that last wrote to the session, e.g. \"2.1.337\".",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "type": "string"
         },
@@ -413,7 +427,12 @@
           "const": "busy"
         },
         {
-          "description": "A live process is waiting for input.",
+          "description": "The session has asked the user something and waits for the answer.\nReported by background jobs, whether or not their process is still\nrunning.",
+          "type": "string",
+          "const": "needs-input"
+        },
+        {
+          "description": "A live process is waiting for the next prompt.",
           "type": "string",
           "const": "idle"
         },
@@ -423,7 +442,7 @@
           "const": "running"
         },
         {
-          "description": "No live process.",
+          "description": "No live process, and nothing is waiting on the user.",
           "type": "string",
           "const": "ended"
         }
