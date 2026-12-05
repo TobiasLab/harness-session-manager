@@ -13,8 +13,9 @@ scripts) can build on it.
 cargo install --locked --git https://github.com/TobiasLab/harness-session-manager hsm
 ```
 
-Rerun the same command to update. It needs Rust 1.89 or newer.
-`hsm --version` shows the commit it was built from.
+Rerun the same command to update. It needs Rust 1.89 or newer. When `git` is
+installed at build time, `hsm --version` also shows the commit that was checked
+out, e.g. `hsm 0.1.0 (438af26)`.
 
 ## Usage
 
