@@ -48,6 +48,8 @@ APIs.
 ## JSON Contract
 
 - The model types in `crates/hsm-core/src/model.rs` define the contract. `hsm schema` prints its JSON Schema.
+- The schemas are checked in under `schema/`, and `crates/hsm-core/tests/schema.rs` fails when the contract changes.
+  After an intended change, regenerate them with `UPDATE_SCHEMA=1 cargo test -p hsm-core --test schema`.
 - Adding an optional field is not a breaking change. Removing or renaming a field, changing its type, or changing
   the meaning of a value is breaking and requires bumping `SCHEMA_VERSION`.
 - Use camelCase field names and kebab-case enum values. Timestamps are RFC 3339 strings in UTC.
@@ -91,8 +93,10 @@ APIs.
 
 ## Documentation
 
-Update `README.md` when changing commands, behavior users rely on, what hsm reads, or development setup. Keep
-documentation factual and current; remove obsolete instructions instead of appending contradictory notes.
+Update `README.md` when changing commands, behavior users rely on, what hsm reads, or development setup. Update
+`docs/plan.md` when a roadmap step is finished or reordered, a decision changes, or a fact about a harness is verified
+or disproved. Keep documentation factual and current; remove obsolete instructions instead of appending contradictory
+notes.
 
 ## Verification
 

@@ -7,6 +7,15 @@ worktrees, background jobs and accounts. Claude Code is supported first.
 contract, so other front-ends (a macOS menu-bar app, a Noctalia shell plugin,
 scripts) can build on it.
 
+## Install
+
+```sh
+cargo install --locked --git https://github.com/TobiasLab/harness-session-manager hsm
+```
+
+Rerun the same command to update. It needs Rust 1.89 or newer.
+`hsm --version` shows the commit it was built from.
+
 ## Usage
 
 ```sh
@@ -55,12 +64,22 @@ hsm never writes to Claude Code's files.
 ```
 crates/hsm-core   model (JSON contract), account registry, providers
 crates/hsm        the `hsm` binary
+schema/           JSON Schemas of the `--json` output, kept current by a test
+docs/plan.md      roadmap, decisions, and the facts they rest on
 ```
 
 ## Development
 
 ```sh
+cargo fmt --check
 cargo test
-cargo clippy --all-targets
+cargo clippy --all-targets --all-features -- -D warnings
 cargo run -- ls
 ```
+
+`rust-toolchain.toml` pins the toolchain used for development; rustup installs
+it on first use.
+
+## License
+
+AGPL-3.0-only. See [`LICENSE`](LICENSE).
